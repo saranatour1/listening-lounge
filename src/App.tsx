@@ -2,6 +2,7 @@ import { track as trackEvent } from "@databuddy/sdk";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import cover from "@/assets/listening-lounge-cover.jpg";
+import holidayCover from "@/assets/listening-lounge-holiday-cover.jpg";
 import { Listeners } from "@/components/listeners";
 import { Turntable } from "@/components/turntable";
 import { SPEEDS } from "@/lib/speeds";
@@ -13,12 +14,33 @@ import "./lounge.css";
 const PLAYLIST_URL =
   "https://music.apple.com/us/playlist/convex-listening-lounge-i/pl.u-kPjluWkz08e";
 
-// Newest first; add a row after each lounge.
-const PAST_SESSIONS = [
+// Newest first; add a row when a lounge is announced. A session shows under
+// "Next session" until its end time passes, then under "Past sessions".
+const SESSIONS = [
+  {
+    name: "Listening Lounge Vol. 2: Holiday Edition",
+    url: "https://luma.com/iqrm78nl",
+    start: "2026-12-17T18:00-08:00",
+    end: "2026-12-17T21:00-08:00",
+    art: holidayCover,
+    artAlt: "Holiday Edition cover: red headphones against a starry green sky",
+    month: "Dec",
+    day: "17",
+    year: "2026",
+    where: "San Francisco · 6–9 PM",
+    schedule: [
+      ["6:00", "Coworking, dinner & drinks"],
+      ["7:00", "Vinyl listening session"],
+      ["8:00", "Closing"],
+    ],
+  },
   {
     name: "Listening Lounge I",
     url: "https://luma.com/convex-vxua",
     start: "2026-11-19T18:00-08:00",
+    end: "2026-11-19T21:00-08:00",
+    art: cover,
+    artAlt: "Listening Lounge I cover: red headphones against a pale blue sky",
     month: "Nov",
     day: "19",
     year: "2026",
@@ -30,6 +52,13 @@ const PAST_SESSIONS = [
     ],
   },
 ];
+
+type Session = (typeof SESSIONS)[number];
+
+const loadedAt = Date.now();
+// Soonest first, so the list reads in calendar order.
+const NEXT_SESSIONS = SESSIONS.filter((session) => Date.parse(session.end) > loadedAt).reverse();
+const PAST_SESSIONS = SESSIONS.filter((session) => Date.parse(session.end) <= loadedAt);
 
 function App() {
   const tracks = useQuery(api.tracks.list);
@@ -159,36 +188,56 @@ function App() {
           )}
         </section>
 
-        <section className="sessions" aria-labelledby="sessions-heading">
-          <div className="crate-head">
-            <h2 id="sessions-heading">Past sessions</h2>
-          </div>
-          {PAST_SESSIONS.map((session) => (
-            <article key={session.url} className="ticket">
-              <time className="ticket-stub" dateTime={session.start}>
-                <span>{session.month}</span>
-                <b>{session.day}</b>
-                <span>{session.year}</span>
-              </time>
-              <div className="ticket-body">
-                <h3>{session.name}</h3>
-                <p>{session.where}</p>
-                <ul>
-                  {session.schedule.map(([time, what]) => (
-                    <li key={time}>
-                      <span>{time}</span> {what}
-                    </li>
-                  ))}
-                </ul>
-                <a href={session.url} target="_blank" rel="noreferrer">
-                  Event page on Luma ↗
-                </a>
-              </div>
-            </article>
-          ))}
-        </section>
+        {NEXT_SESSIONS.length > 0 && (
+          <section className="sessions" aria-labelledby="next-sessions-heading">
+            <div className="crate-head">
+              <h2 id="next-sessions-heading">Next session</h2>
+            </div>
+            {NEXT_SESSIONS.map((session) => (
+              <SessionTicket key={session.url} session={session} link="Request to join on Luma ↗" />
+            ))}
+          </section>
+        )}
+
+        {PAST_SESSIONS.length > 0 && (
+          <section className="sessions" aria-labelledby="sessions-heading">
+            <div className="crate-head">
+              <h2 id="sessions-heading">Past sessions</h2>
+            </div>
+            {PAST_SESSIONS.map((session) => (
+              <SessionTicket key={session.url} session={session} link="Event page on Luma ↗" />
+            ))}
+          </section>
+        )}
       </div>
     </main>
+  );
+}
+
+function SessionTicket({ session, link }: { session: Session; link: string }) {
+  return (
+    <article className="ticket">
+      <time className="ticket-stub" dateTime={session.start}>
+        <span>{session.month}</span>
+        <b>{session.day}</b>
+        <span>{session.year}</span>
+      </time>
+      <div className="ticket-body">
+        <h3>{session.name}</h3>
+        <p>{session.where}</p>
+        <ul>
+          {session.schedule.map(([time, what]) => (
+            <li key={time}>
+              <span>{time}</span> {what}
+            </li>
+          ))}
+        </ul>
+        <a href={session.url} target="_blank" rel="noreferrer">
+          {link}
+        </a>
+      </div>
+      <img className="ticket-art" src={session.art} alt={session.artAlt} loading="lazy" />
+    </article>
   );
 }
 
